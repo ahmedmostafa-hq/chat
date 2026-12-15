@@ -432,10 +432,15 @@ async function runTurn(holder, node, text, opts){
   opts = opts || {};
   busy = true; setSendState(true);
   ctrl = new AbortController();
-  var acc = "", raf = null, used = PROVIDERS[cfg.provider].short;
+  var acc = "", raf = null, used = PROVIDERS[cfg.provider].short, done = false;
 
+  function stopPaint(){
+    done = true;
+    if(raf){ cancelAnimationFrame(raf); raf = null; }
+  }
   function paint(){
     raf = null;
+    if(done) return;
     var near = scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 180;
     node.innerHTML = md(acc) + '<span class="cur"></span>';
     if(near) scroll.scrollTop = scroll.scrollHeight;
@@ -451,6 +456,7 @@ async function runTurn(holder, node, text, opts){
     else if(cfg.provider === "openrouter") out = await askOpenRouter(text, onChunk, ctrl.signal);
     else out = await askKeyless(onChunk, ctrl.signal, function(pid){ used = PROVIDERS[pid].short; });
 
+    stopPaint();
     holder.t = out || acc || "(رد فاضي)";
     holder.via = used;
     delete holder.pending;
@@ -459,6 +465,7 @@ async function runTurn(holder, node, text, opts){
     busy = false; setSendState(false); ctrl = null;
   }catch(err){
     if(err.name === "AbortError"){
+      stopPaint();
       holder.t = acc || "اتوقف";
       if(acc) renderAiNode(node, holder.t, false, used);
       else node.innerHTML = esc("اتوقف");
@@ -472,6 +479,7 @@ async function runTurn(holder, node, text, opts){
       startCountdown(node, holder, text, opts, wait);
       return;
     }
+    stopPaint();
     var f = friendlyError(err);
     holder.t = "⚠️ " + f; holder.err = true;
     delete holder.pending;
