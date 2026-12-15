@@ -167,3 +167,12 @@ input.txt.name{direction:rtl;text-align:right}
   .bub{max-width:78%}
   header.top{padding-top:14px}
 }
+
+/* ---------- zero-setup additions ---------- */
+button.badge{cursor:pointer;font:inherit;text-align:start}
+button.badge:active{border-color:var(--acc)}
+.meta .via{color:#8b93a7;background:#12151f;border:1px solid var(--line);border-radius:999px;padding:0 7px;font-size:10.5px}
+.notice{font-size:13.5px;color:#f5d9b0;background:#1d1610;border:1px solid #4a3520;border-radius:12px;padding:9px 11px;line-height:1.6}
+.notice b{color:#ffd9a0}
+.card .facts{gap:7px}
+.card .facts i{display:block;line-height:1.65}

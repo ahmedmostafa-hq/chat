@@ -6,20 +6,19 @@
 <meta name="theme-color" content="#0b0c10">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="شات ذكي — أسرع من التطبيق، بموديل قوي مجاني">
+<meta name="description" content="شات ذكي — شات عربي بيفتح وبيشتغل على طول، من غير مفتاح ولا حساب">
 <title>شات ذكي</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
 <link rel="stylesheet" href="style.css">
-
 </head>
 <body>
 
 <div id="app">
   <header class="top">
-    <div class="avatar" id="avaTop"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.9 3 3 6.6 3 11c0 2.5 1.3 4.7 3.4 6.1L6 21l4.2-2.2c.6.1 1.2.2 1.8.2 5.1 0 9-3.6 9-8s-3.9-8-9-8z"/></svg></div>
+    <div class="avatar"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.9 3 3 6.6 3 11c0 2.5 1.3 4.7 3.4 6.1L6 21l4.2-2.2c.6.1 1.2.2 1.8.2 5.1 0 9-3.6 9-8s-3.9-8-9-8z"/></svg></div>
     <div class="titles">
       <h1 id="nameTop">شات ذكي</h1>
-      <span class="badge" id="modelTop"><b>—</b></span>
+      <button class="badge" id="modelTop" aria-label="تغيير الموديل"><b>—</b></button>
     </div>
     <button class="ico" id="btnNew" title="محادثة جديدة" aria-label="محادثة جديدة">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -33,7 +32,7 @@
     <div class="welcome" id="welcome">
       <div class="big"><svg width="46" height="46" viewBox="0 0 24 24" fill="url(#g1)"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path d="M12 3C6.9 3 3 6.6 3 11c0 2.5 1.3 4.7 3.4 6.1L6 21l4.2-2.2c.6.1 1.2.2 1.8.2 5.1 0 9-3.6 9-8s-3.9-8-9-8z"/></svg></div>
       <h2>اكتب وأنا أرد</h2>
-      <div>جاهز على طول، من غير ما تستنى تحميل موديل.</div>
+      <div>من غير مفتاح، من غير حساب، من غير أي إعداد.</div>
       <div class="chips" id="chips">
         <button class="chip">اشرحلي فكرة كود بسيطة</button>
         <button class="chip">اكتبلي رسالة لصاحبي</button>
@@ -50,71 +49,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>
       </button>
     </div>
-    <div class="hint" id="hint">المحادثة محفوظة على جهازك</div>
-  </div>
-</div>
-
-<!-- ================= SETUP ================= -->
-<div class="screen hide" id="setup">
-  <div class="inner">
-    <div class="logo">
-      <div class="avatar"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.9 3 3 6.6 3 11c0 2.5 1.3 4.7 3.4 6.1L6 21l4.2-2.2c.6.1 1.2.2 1.8.2 5.1 0 9-3.6 9-8s-3.9-8-9-8z"/></svg></div>
-      <div>
-        <h1>شات ذكي</h1>
-        <p>أسرع من التطبيق · الموديل شغال على سيرفرات المزوّد</p>
-      </div>
-    </div>
-
-    <div class="card">
-      <h3>1 · الموديل</h3>
-      <p class="sub">تقدر تبدّل بينهم في أي وقت من الإعدادات.</p>
-      <div class="pick" id="pickProvider">
-        <button class="opt on" data-p="gemini">
-          <span class="dot"></span>
-          <span class="t">
-            <b>Gemini 4 Hydrogen <span class="tag free">مجاني</span></b>
-            <span>أذكى موديل مجاني من جوجل.</span>
-            <span class="facts">
-              <i>المفتاح: Google AI Studio (مجاني)</i>
-              <i>الفلتر: بيتخفف لحد «مقفول» ما عدا حماية الأطفال</i>
-              <i>الحصة: طبقة مجانية بحدود طلبات يومية</i>
-            </span>
-          </span>
-        </button>
-        <button class="opt" data-p="openrouter">
-          <span class="dot"></span>
-          <span class="t">
-            <b>Nemotron 3 Ultra 550B <span class="tag free">مجاني</span></b>
-            <span>موديل مفتوح (open-weight) على OpenRouter.</span>
-            <span class="facts">
-              <i>المفتاح: OpenRouter (مجاني، من غير كارت)</i>
-              <i>الفلتر: موديل مفتوح، بس OpenRouter مش واصفينه رسمياً بـ«uncensored»</i>
-              <i>الحصة: 20 طلب/دقيقة · 50 طلب/يوم</i>
-            </span>
-          </span>
-        </button>
-      </div>
-    </div>
-
-    <div class="card" id="cardKey">
-      <h3>2 · <span id="keyFor">مفتاح Google AI Studio</span></h3>
-      <ol class="steps" id="keySteps"></ol>
-      <div style="margin-top:12px">
-        <label class="lbl" for="keyIn">الصق المفتاح هنا</label>
-        <input class="txt" id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
-        <div class="note" style="margin-top:8px">بيتحفظ في المتصفح بتاعك بس، ومش بيتبعت لأي حد غير المزوّد نفسه.</div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h3>3 · اسم المساعد</h3>
-      <input class="txt name" id="nameIn" maxlength="24" placeholder="مثلاً: جوكر">
-    </div>
-
-    <div class="startbar">
-      <button class="btn" id="btnStart">ابدأ الشات</button>
-      <div class="note" style="text-align:center;margin-top:10px">مجاني بالكامل · المحادثة بتتحفظ على جهازك بس</div>
-    </div>
+    <div class="hint" id="hint">مجاني · المحادثة محفوظة على جهازك</div>
   </div>
 </div>
 
@@ -130,27 +65,21 @@
 
     <div class="card">
       <h3>الموديل</h3>
-      <p class="sub" id="curModelTxt">—</p>
-      <div class="pick" id="setProvider">
-        <button class="opt" data-p="gemini">
-          <span class="dot"></span>
-          <span class="t"><b>Gemini 4 Hydrogen</b><span>الأذكى · مجاني · فلتر جوجل</span></span>
-        </button>
-        <button class="opt" data-p="openrouter">
-          <span class="dot"></span>
-          <span class="t"><b>Nemotron 3 Ultra (مفتوح)</b><span>موديل مفتوح · مجاني · أقل رفض</span></span>
-        </button>
-      </div>
+      <p class="sub">اللي فوق مجاني وبيشتغل على طول. اللي تحت محتاج مفتاح منك لو عايز جودة أعلى.</p>
+      <div class="pick" id="setProvider"></div>
     </div>
 
     <div class="card">
-      <h3>المفاتيح</h3>
+      <h3>مفاتيحك <span class="tag">اختياري</span></h3>
+      <p class="sub">سيبها فاضية وخليك على المجاني. لو حطيت مفتاح، الموديلات اللي بمفتاح هتشتغل بيه على طول.</p>
       <label class="lbl" for="setKeyGemini">مفتاح Google AI Studio</label>
       <input class="txt" id="setKeyGemini" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
-      <div style="height:12px"></div>
+      <div class="note" style="margin-top:6px">مجاني من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></div>
+      <div style="height:14px"></div>
       <label class="lbl" for="setKeyOr">مفتاح OpenRouter</label>
       <input class="txt" id="setKeyOr" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…">
-      <div class="row2" style="margin-top:12px">
+      <div class="note" style="margin-top:6px">مجاني من <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a></div>
+      <div class="row2" style="margin-top:14px">
         <button class="btn ghost" id="btnSaveKeys">حفظ المفاتيح</button>
         <button class="btn danger" id="btnDelKeys">امسحهم</button>
       </div>
@@ -175,6 +104,16 @@
     </div>
 
     <div class="card">
+      <h3>الخصوصية والحدود</h3>
+      <div class="facts">
+        <i>• المجاني بيمر على سيرفرات طرف تالت (flm.stonech.at و Kilo). رسايلك بتروح لهم، ومفيش ضمان إنهم مش بيسجلوها. لو الكلام حساس استخدم مفتاحك.</i>
+        <i>• Kilo بيقول إن بعض الموديلات المجانية بتتبعت لمزوّدين بيسجلوا الطلبات، ونيفيديا بتقول إن الاستخدام بيتسجل عندها. flm مفيش عنها سياسة خصوصية واضحة.</i>
+        <i>• سريع: ٦٠ رسالة في الدقيقة و٢٠ ألف في اليوم. Nemotron: ٢٠٠ رسالة في الساعة.</i>
+        <i>• الخدمة المجانية best effort — ممكن تبطأ أو تقع من غير إشعار. لو حصل، الموقع بيحوّلك لموديل تاني لوحده.</i>
+      </div>
+    </div>
+
+    <div class="card">
       <h3>المحادثة</h3>
       <p class="sub" id="histInfo">—</p>
       <button class="btn danger" id="btnClear">امسح المحادثة</button>
@@ -182,7 +121,7 @@
 
     <div class="secure">
       <span>🔒</span>
-      <span>المفتاح والمحادثة مخزنين في المتصفح بتاعك بس. الموقع ماعندوش سيرفر بيستقبل حاجة، والطلبات بتروح من جهازك على Google / OpenRouter مباشرة.</span>
+      <span>المفاتيح والمحادثة مخزنين في المتصفح بتاعك بس. الموقع ماعندوش سيرفر بيستقبل حاجة، والطلبات بتروح من جهازك على المزوّد مباشرة.</span>
     </div>
   </div>
 </div>
