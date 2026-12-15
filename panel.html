@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>جسر التحكم</title>
+<style>
+  :root{
+    --bg:#0b1220; --card:#151f33; --card2:#1b2942; --line:#24344f;
+    --txt:#e8eef8; --dim:#8fa3bf; --accent:#38bdf8; --ok:#4ade80; --bad:#f87171; --warn:#fbbf24;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--txt); min-height:100vh;
+    font-family:"Segoe UI","Noto Naskh Arabic","Noto Sans Arabic",Tahoma,Arial,sans-serif;
+    font-size:16px; line-height:1.6; padding:14px;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+  h1{font-size:22px;margin:0;font-weight:700}
+  .pills{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);
+        border-radius:999px;padding:6px 12px;font-size:13px;color:var(--dim)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#64748b;flex:none}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px rgba(74,222,128,.7)}
+  .dot.off{background:var(--bad)}
+  .grid{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+  @media(min-width:760px){
+    .grid{grid-template-columns:1.15fr .85fr}
+    .span{grid-column:1 / -1}
+  }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .card h2{font-size:15px;margin:0 0 10px;color:var(--dim);font-weight:600;letter-spacing:.2px}
+  .btns{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media(min-width:560px){.btns{grid-template-columns:repeat(3,1fr)}}
+  button{
+    font:inherit;color:var(--txt);background:var(--card2);border:1px solid var(--line);
+    border-radius:12px;padding:14px 10px;cursor:pointer;transition:.15s;text-align:center;
+  }
+  button:hover{border-color:var(--accent);color:#fff}
+  button:active{transform:scale(.97)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button[data-icon]{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  button[data-icon] svg{width:18px;height:18px;flex:none;opacity:.9}
+  button.primary{background:linear-gradient(180deg,#0ea5e9,#0284c7);border-color:#0284c7;color:#fff;font-weight:600}
+  button.danger{background:#3b1d1d;border-color:#7f1d1d;color:#fecaca}
+  button.on{background:#14532d;border-color:#16a34a;color:#dcfce7}
+  .screen{position:relative;background:#000;border-radius:12px;overflow:hidden;
+          height:420px;aspect-ratio:9/20;width:auto;margin:0 auto;
+          display:flex;align-items:center;justify-content:center}
+  @media(min-width:760px){.screen{height:560px}}
+  .screen img{width:100%;height:100%;object-fit:contain;display:none}
+  .screen .empty{color:#475569;font-size:14px;padding:20px;text-align:center}
+  .row{display:flex;gap:8px;margin-top:10px}
+  .row input{flex:1;font:inherit;background:#0d1729;color:var(--txt);border:1px solid var(--line);
+             border-radius:10px;padding:11px 12px;min-width:0}
+  .row input:focus{outline:none;border-color:var(--accent)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .chip{background:#0d1729;border:1px solid var(--line);border-radius:999px;padding:7px 12px;
+        font-size:13px;color:var(--dim);cursor:pointer}
+  .chip:hover{border-color:var(--accent);color:#fff}
+  ul.list{list-style:none;margin:0;padding:0;max-height:430px;overflow-y:auto}
+  ul.list li{border-bottom:1px solid var(--line);padding:10px 2px}
+  ul.list li:last-child{border-bottom:none}
+  .nhead{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--accent)}
+  .ntitle{font-weight:600;margin-top:2px;word-break:break-word}
+  .ntext{color:#c7d5e8;font-size:14px;word-break:break-word;white-space:pre-wrap}
+  .muted{color:var(--dim);font-size:13px}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px;border-bottom:1px dashed #22304a}
+  .kv:last-child{border-bottom:none}
+  .kv span:first-child{color:var(--dim)}
+  #log{max-height:170px;overflow-y:auto;font-size:13px;color:var(--dim)}
+  #log div{padding:3px 0;border-bottom:1px solid #1b2740}
+  a{color:var(--accent)}
+  .setup{position:fixed;inset:0;background:rgba(5,10,20,.96);display:flex;align-items:center;
+         justify-content:center;padding:18px;z-index:50}
+  .setup .card{max-width:460px;width:100%}
+  .flag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;margin-inline-start:6px}
+  .flag.ok{background:#14532d;color:#bbf7d0}
+  .flag.no{background:#4c1d1d;color:#fecaca}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>جسر التحكم</h1>
+    <div class="pills">
+      <span class="pill"><span id="netDot" class="dot"></span><span id="netTxt">بيتصل…</span></span>
+      <span class="pill"><span id="devDot" class="dot"></span><span id="devTxt">الموبايل مش ظاهر</span></span>
+      <span class="pill" id="batteryPill" style="display:none"><span id="batteryTxt">—</span></span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>الشاشة</h2>
+      <div class="screen" id="screen">
+        <div class="empty" id="screenEmpty">اضغط "ابدأ بث الشاشة" تشوف شاشة الموبايل هنا</div>
+        <img id="screenImg" alt="شاشة الموبايل">
+      </div>
+      <div class="row">
+        <button id="btnStream" class="primary" style="flex:1">ابدأ بث الشاشة</button>
+      </div>
+      <div class="muted" id="streamInfo" style="margin-top:8px">البث بيقف لوحده بعد ١٠ دقايق. جودة منخفضة عن قصد عشان النت الضعيف.</div>
+    </section>
+
+    <section class="card">
+      <h2>الأوامر</h2>
+      <div class="btns">
+        <button data-cmd="back" data-icon="back">رجوع</button>
+        <button data-cmd="home" data-icon="home">الرئيسية</button>
+        <button data-cmd="recents" data-icon="grid">التطبيقات</button>
+        <button data-cmd="notifications" data-icon="bell">الإشعارات</button>
+        <button data-cmd="lock" class="danger" data-icon="lock">قفل الشاشة</button>
+        <button data-cmd="locate" data-icon="pin">حدّد الموقع</button>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <input id="pkg" placeholder="اسم الباكدج، مثال com.whatsapp" autocomplete="off">
+        <button id="btnOpen">افتح</button>
+      </div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <section class="card">
+      <h2>الإشعارات</h2>
+      <ul class="list" id="notifs"><li class="muted">لسه مفيش إشعارات.</li></ul>
+    </section>
+
+    <section class="card">
+      <h2>الموقع</h2>
+      <div class="kv"><span>خط العرض</span><span id="lat">—</span></div>
+      <div class="kv"><span>خط الطول</span><span id="lon">—</span></div>
+      <div class="kv"><span>الدقة</span><span id="acc">—</span></div>
+      <div class="kv"><span>آخر تحديث</span><span id="locTime">—</span></div>
+      <div class="row"><a id="mapsLink" href="#" target="_blank" rel="noopener" style="display:none">افتح في خرائط جوجل</a></div>
+      <h2 style="margin-top:16px">حالة الموبايل</h2>
+      <div class="kv"><span>الجهاز</span><span id="devModel">—</span></div>
+      <div class="kv"><span>إمكانية الوصول</span><span id="stAccess">—</span></div>
+      <div class="kv"><span>الإشعارات</span><span id="stNotif">—</span></div>
+      <div class="kv"><span>الموقع</span><span id="stLoc">—</span></div>
+    </section>
+
+    <section class="card span">
+      <h2>السجل</h2>
+      <div id="log"></div>
+    </section>
+  </div>
+</div>
+
+<div class="setup" id="setup">
+  <div class="card">
+    <h2>ادخل كود الجهاز</h2>
+    <p class="muted">افتح تطبيق "جسر التحكم" على الموبايل، انسخ الكود السري اللي في الشاشة، وحطه هنا. الكود ده بيفك تشفير الرسائل، من غيره الصفحة مش هتشتغل.</p>
+    <div class="row">
+      <input id="secretIn" placeholder="كود الجهاز" autocomplete="off" spellcheck="false">
+      <button id="secretGo" class="primary">اتصال</button>
+    </div>
+    <p class="muted" id="setupErr" style="color:var(--bad)"></p>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var BROKER = "wss://broker.hivemq.com:8884/mqtt";
+  var TOPIC_ROOT = "rc-bridge/";
+  var enc = new TextEncoder();
+  var dec = new TextDecoder();
+
+  // ---------- storage ----------
+  function getSecret(){
+    var h = location.hash || "";
+    var m = h.match(/[#&]k=([a-z0-9]{8,64})/i);
+    if (m) { try { localStorage.setItem("rc_secret", m[1]); } catch(e){} return m[1]; }
+    try { return localStorage.getItem("rc_secret") || ""; } catch(e){ return ""; }
+  }
+  function saveSecret(s){
+    try { localStorage.setItem("rc_secret", s); } catch(e){}
+    if (history.replaceState) history.replaceState(null, "", "#k=" + s);
+  }
+
+  // ---------- crypto (AES-256-GCM, key = SHA-256(secret + "|rc-v1")) ----------
+  var cryptoKey = null;
+  function deriveKey(secret){
+    return crypto.subtle.digest("SHA-256", enc.encode(secret + "|rc-v1")).then(function(hash){
+      return crypto.subtle.importKey("raw", hash, {name:"AES-GCM"}, false, ["encrypt","decrypt"]);
+    });
+  }
+  function seal(bytes){
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({name:"AES-GCM", iv:iv, tagLength:128}, cryptoKey, bytes)
+      .then(function(ct){
+        var out = new Uint8Array(12 + ct.byteLength);
+        out.set(iv, 0); out.set(new Uint8Array(ct), 12);
+        return out;
+      });
+  }
+  function open(bytes){
+    if (!bytes || bytes.length <= 12) return Promise.resolve(null);
+    var iv = bytes.slice(0, 12), body = bytes.slice(12);
+    return crypto.subtle.decrypt({name:"AES-GCM", iv:iv, tagLength:128}, cryptoKey, body)
+      .then(function(pt){ return new Uint8Array(pt); })
+      .catch(function(){ return null; });
+  }
+
+  // ---------- MQTT 3.1.1 over WebSocket ----------
+  function encStr(s){
+    var b = enc.encode(s), out = new Uint8Array(2 + b.length);
+    out[0] = (b.length >> 8) & 0xFF; out[1] = b.length & 0xFF;
+    out.set(b, 2); return out;
+  }
+  function remainingLen(n){
+    var out = [];
+    do { var d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 0x80; out.push(d); } while (n > 0);
+    return out;
+  }
+  function concat(parts){
+    var len = 0, i;
+    for (i = 0; i < parts.length; i++) len += parts[i].length;
+    var out = new Uint8Array(len), off = 0;
+    for (i = 0; i < parts.length; i++) { out.set(parts[i], off); off += parts[i].length; }
+    return out;
+  }
+
+  function Bridge(secret, topicId, handlers){
+    this.secret = secret;
+    this.topicId = topicId;
+    this.h = handlers;
+    this.ws = null;
+    this.connected = false;
+    this.clientId = "panel-" + Math.random().toString(36).slice(2, 10);
+    this.backoff = 1000;
+    this.pingTimer = null;
+    this.topics = ["cmd", "evt", "frame", "status"];
+  }
+
+  Bridge.prototype.url = function(){ return BROKER; };
+
+  Bridge.prototype.connect = function(){
+    var self = this;
+    try { this.ws = new WebSocket(this.url(), ["mqtt"]); }
+    catch (e) { this.h.onNet(false, "مش قادر أفتح الاتصال"); setTimeout(function(){ self.connect(); }, 3000); return; }
+    this.ws.binaryType = "arraybuffer";
+    this.ws.onopen = function(){
+      var body = concat([encStr("MQTT"), new Uint8Array([4, 0x02, 0, 30]), encStr(self.clientId)]);
+      self.sendPacket(0x10, body);
+      self.connected = true;
+      self.backoff = 1000;
+      self.subscribe();
+      self.h.onNet(true, "متصل بالسيرفر");
+      if (self.pingTimer) clearInterval(self.pingTimer);
+      self.pingTimer = setInterval(function(){ self.sendPacket(0xC0, new Uint8Array(0)); }, 20000);
+    };
+    this.ws.onclose = function(){
+      self.connected = false;
+      if (self.pingTimer) { clearInterval(self.pingTimer); self.pingTimer = null; }
+      self.h.onNet(false, "انقطع، بحاول أرجع…");
+      setTimeout(function(){ self.connect(); }, self.backoff);
+      self.backoff = Math.min(self.backoff * 2, 15000);
+    };
+    this.ws.onerror = function(){ /* onclose follows */ };
+    this.ws.onmessage = function(ev){
+      var buf = new Uint8Array(ev.data);
+      self.parsePackets(buf);
+    };
+  };
+
+  Bridge.prototype.subscribe = function(){
+    var parts = [new Uint8Array([0x00, 0x01])];
+    for (var i = 0; i < this.topics.length; i++){
+      parts.push(encStr(TOPIC_ROOT + this.topicId + "/" + this.topics[i]));
+      parts.push(new Uint8Array([0x00]));
+    }
+    this.sendPacket(0x82, concat(parts));
+  };
+
+  Bridge.prototype.sendPacket = function(header, body){
+    if (!this.ws || this.ws.readyState !== 1) return false;
+    var packet = new Uint8Array(1 + remainingLen(body.length).length + body.length);
+    packet[0] = header;
+    var rl = remainingLen(body.length);
+    packet.set(rl, 1);
+    packet.set(body, 1 + rl.length);
+    this.ws.send(packet);
+    return true;
+  };
+
+  Bridge.prototype.publish = function(suffix, bytes, retain){
+    var topic = encStr(TOPIC_ROOT + this.topicId + "/" + suffix);
+    return this.sendPacket(0x30 | (retain ? 1 : 0), concat([topic, bytes]));
+  };
+
+  Bridge.prototype.parsePackets = function(buf){
+    var i = 0;
+    while (i < buf.length){
+      var header = buf[i++];
+      var mult = 1, len = 0, b;
+      do { b = buf[i++]; len += (b & 0x7F) * mult; mult *= 128; } while ((b & 0x80) && i < buf.length);
+      if (i + len > buf.length) return;
+      var body = buf.subarray(i, i + len);
+      i += len;
+      var type = (header >> 4) & 0x0F;
+      if (type === 3) this.onPublish(header, body);
+    }
+  };
+
+  Bridge.prototype.onPublish = function(header, body){
+    var tlen = (body[0] << 8) | body[1];
+    var topic = dec.decode(body.subarray(2, 2 + tlen));
+    var qos = (header >> 1) & 0x03;
+    var start = 2 + tlen + (qos > 0 ? 2 : 0);
+    var payload = body.slice(start);
+    var suffix = topic.substring(topic.lastIndexOf("/") + 1);
+    this.h.onPacket(suffix, payload);
+  };
+
+  // ---------- UI ----------
+  var $ = function(id){ return document.getElementById(id); };
+  var state = { device: false, streaming: false, lastFrame: 0, frames: 0, fps: 0, bytes: 0 };
+  var bridge = null;
+  var secret = "";
+
+  function log(msg, cls){
+    var d = document.createElement("div");
+    d.textContent = msg;
+    if (cls === "bad") d.style.color = "var(--bad)";
+    if (cls === "ok") d.style.color = "var(--ok)";
+    var box = $("log");
+    box.insertBefore(d, box.firstChild);
+    while (box.children.length > 60) box.removeChild(box.lastChild);
+  }
+
+  function fmtTime(ms){
+    try { return new Date(ms).toLocaleTimeString("ar-EG", {hour:"2-digit", minute:"2-digit"}); }
+    catch(e){ return ""; }
+  }
+
+  function sendCmd(cmd, arg){
+    if (!bridge || !bridge.connected) { log("مفيش اتصال بالسيرفر", "bad"); return; }
+    var id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+    var obj = {id: id, cmd: cmd};
+    if (arg) obj.arg = arg;
+    seal(enc.encode(JSON.stringify(obj))).then(function(sealed){
+      bridge.publish("cmd", sealed, false);
+      log("→ " + labelOf(cmd) + (arg ? " (" + arg + ")" : ""));
+      if (cmd === "stream_start") { state.streaming = true; paintStream(); }
+      if (cmd === "stream_stop") { state.streaming = false; paintStream(); }
+    });
+  }
+
+  function labelOf(cmd){
+    return {back:"رجوع", home:"الرئيسية", recents:"التطبيقات", notifications:"الإشعارات",
+            lock:"قفل الشاشة", locate:"تحديد الموقع", open_app:"فتح تطبيق",
+            stream_start:"بث الشاشة", stream_stop:"إيقاف البث", ping:"اختبار"}[cmd] || cmd;
+  }
+
+  function paintStream(){
+    var b = $("btnStream");
+    b.textContent = state.streaming ? "إيقاف البث" : "ابدأ بث الشاشة";
+    b.className = state.streaming ? "on" : "primary";
+  }
+
+  function setNet(on, text){
+    $("netDot").className = "dot " + (on ? "on" : "off");
+    $("netTxt").textContent = text;
+    var btns = document.querySelectorAll("button[data-cmd], #btnOpen, #btnStream");
+    for (var i = 0; i < btns.length; i++) btns[i].disabled = !on;
+  }
+
+  function setDevice(on){
+    state.device = on;
+    $("devDot").className = "dot " + (on ? "on" : "off");
+    $("devTxt").textContent = on ? "الموبايل متصل" : "الموبايل مش ظاهر";
+  }
+
+  function flag(el, ok){
+    el.innerHTML = ok ? '<span class="flag ok">شغال</span>' : '<span class="flag no">مقفول</span>';
+  }
+
+  function handleStatus(obj){
+    if (!obj) return;
+    if (obj.online === false) { setDevice(false); return; }
+    // a retained status left behind by a dead session must not look live
+    if (obj.time && Date.now() - obj.time > 120000) { setDevice(false); return; }
+    setDevice(true);
+    $("devModel").textContent = (obj.model || "—") + (obj.android ? " · أندرويد " + obj.android : "");
+    if (typeof obj.battery === "number" && obj.battery >= 0){
+      $("batteryPill").style.display = "";
+      $("batteryTxt").textContent = "البطارية " + obj.battery + "%";
+    }
+    flag($("stAccess"), !!obj.accessibility);
+    flag($("stNotif"), !!obj.notifications);
+    flag($("stLoc"), !!obj.location);
+    if (typeof obj.streaming === "boolean") { state.streaming = obj.streaming; paintStream(); }
+  }
+
+  function addNotification(obj){
+    var list = $("notifs");
+    if (list.firstElementChild && list.firstElementChild.className === "muted") list.innerHTML = "";
+    var li = document.createElement("li");
+    var head = document.createElement("div");
+    head.className = "nhead";
+    var app = document.createElement("span");
+    app.textContent = obj.app || obj.pkg || "تطبيق";
+    var time = document.createElement("span");
+    time.textContent = fmtTime(obj.time || Date.now());
+    head.appendChild(app); head.appendChild(time);
+    li.appendChild(head);
+    if (obj.title){
+      var t = document.createElement("div");
+      t.className = "ntitle"; t.textContent = obj.title;
+      li.appendChild(t);
+    }
+    if (obj.text){
+      var x = document.createElement("div");
+      x.className = "ntext"; x.textContent = obj.text;
+      li.appendChild(x);
+    }
+    list.insertBefore(li, list.firstChild);
+    while (list.children.length > 100) list.removeChild(list.lastChild);
+  }
+
+  function setLocation(obj){
+    $("lat").textContent = obj.lat.toFixed(5);
+    $("lon").textContent = obj.lon.toFixed(5);
+    $("acc").textContent = obj.acc > 0 ? Math.round(obj.acc) + " متر" : "غير معروف";
+    $("locTime").textContent = fmtTime(obj.time || Date.now());
+    var a = $("mapsLink");
+    a.href = "https://www.google.com/maps?q=" + obj.lat + "," + obj.lon;
+    a.style.display = "";
+  }
+
+  var lastUrl = null;
+  function setFrame(bytes){
+    var blob = new Blob([bytes], {type:"image/jpeg"});
+    var url = URL.createObjectURL(blob);
+    var img = $("screenImg");
+    img.onload = function(){
+      $("screenEmpty").style.display = "none";
+      img.style.display = "block";
+      if (lastUrl) URL.revokeObjectURL(lastUrl);
+      lastUrl = url;
+    };
+    img.src = url;
+    state.frames++;
+    state.bytes += bytes.length;
+    var now = Date.now();
+    if (!state.lastFrame) state.lastFrame = now;
+    if (now - state.lastFrame > 2000){
+      state.fps = state.frames / ((now - state.lastFrame) / 1000);
+      var kb = Math.round(state.bytes / Math.max(1, state.frames) / 1024);
+      $("streamInfo").textContent = "بث شغال · " + state.fps.toFixed(1) + " صورة/ثانية · " + kb + " كيلوبايت للصورة";
+      state.frames = 0; state.bytes = 0; state.lastFrame = now;
+    }
+  }
+
+  function onPacket(suffix, payload){
+    open(payload).then(function(plain){
+      if (!plain) return;
+      if (suffix === "frame"){ setFrame(plain); return; }
+      var obj;
+      try { obj = JSON.parse(dec.decode(plain)); } catch(e){ return; }
+      if (!obj || !obj.type) return;
+      if (obj.type === "notification") addNotification(obj);
+      else if (obj.type === "location") setLocation(obj);
+      else if (obj.type === "status") handleStatus(obj);
+      else if (obj.type === "ack"){
+        log((obj.ok ? "✓ " : "✗ ") + (obj.msg || "") + (obj.ms ? " · " + obj.ms + "ms" : ""), obj.ok ? "ok" : "bad");
+      } else if (obj.type === "log") log(obj.text || "");
+      else if (obj.type === "frame_info"){ /* header info, nothing to show */ }
+    });
+  }
+
+  var APPS = [
+    ["واتساب", "com.whatsapp"],
+    ["فيسبوك", "com.facebook.katana"],
+    ["يوتيوب", "com.google.android.youtube"],
+    ["الإعدادات", "com.android.settings"],
+    ["الكاميرا", "com.hihonor.camera"],
+    ["الرسائل", "com.android.mms"]
+  ];
+
+  var ICONS = {
+    back:"M9 5l7 7-7 7",
+    home:"M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+    grid:"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+    bell:"M12 3a5 5 0 0 0-5 5v4l-2 3h14l-2-3V8a5 5 0 0 0-5-5zm0 17a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2z",
+    lock:"M6 10h12v10H6zM9 10V7a3 3 0 0 1 6 0v3",
+    pin:"M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"
+  };
+  function paintIcons(){
+    var nodes = document.querySelectorAll("button[data-icon]");
+    for (var i = 0; i < nodes.length; i++){
+      var key = nodes[i].getAttribute("data-icon");
+      var d = ICONS[key];
+      if (!d) continue;
+      var label = nodes[i].textContent;
+      nodes[i].innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>' +
+        '<span>' + label + '</span>';
+    }
+  }
+
+  function boot(){
+    paintIcons();
+    var chips = $("chips");
+    APPS.forEach(function(pair){
+      var c = document.createElement("span");
+      c.className = "chip";
+      c.textContent = pair[0];
+      c.onclick = function(){ $("pkg").value = pair[1]; sendCmd("open_app", pair[1]); };
+      chips.appendChild(c);
+    });
+
+    var cmdButtons = document.querySelectorAll("button[data-cmd]");
+    for (var i = 0; i < cmdButtons.length; i++){
+      (function(btn){
+        btn.onclick = function(){ sendCmd(btn.getAttribute("data-cmd")); };
+      })(cmdButtons[i]);
+    }
+    $("btnOpen").onclick = function(){
+      var v = $("pkg").value.trim();
+      if (v) sendCmd("open_app", v);
+    };
+    $("pkg").addEventListener("keydown", function(e){
+      if (e.key === "Enter") $("btnOpen").click();
+    });
+    $("btnStream").onclick = function(){
+      sendCmd(state.streaming ? "stream_stop" : "stream_start");
+    };
+
+    secret = getSecret();
+    if (!secret){
+      $("setup").style.display = "flex";
+      $("secretGo").onclick = function(){
+        var v = $("secretIn").value.trim().toLowerCase();
+        if (!/^[a-z0-9]{12,64}$/.test(v)) { $("setupErr").textContent = "الكود مش شكله صح. انسخه من التطبيق بالظبط."; return; }
+        saveSecret(v);
+        location.reload();
+      };
+      setNet(false, "مستني الكود");
+      return;
+    }
+    $("setup").style.display = "none";
+
+    Promise.all([
+      crypto.subtle.digest("SHA-256", enc.encode(secret + "|rc-v1")),
+      crypto.subtle.digest("SHA-256", enc.encode(secret + "|topic"))
+    ]).then(function(hashes){
+      return crypto.subtle.importKey("raw", hashes[0], {name:"AES-GCM"}, false, ["encrypt","decrypt"])
+        .then(function(k){
+          cryptoKey = k;
+          var hex = "";
+          new Uint8Array(hashes[1]).slice(0, 12).forEach(function(b){ hex += ("0" + b.toString(16)).slice(-2); });
+          bridge = new Bridge(secret, hex, {onNet: setNet, onPacket: onPacket});
+          bridge.connect();
+      setInterval(function(){
+        if (!bridge || !bridge.connected) return;
+        // a device that stops publishing its retained status is treated as gone
+        if (state.device && Date.now() - state.lastStatus > 95000) setDevice(false);
+      }, 10000);
+        });
+    });
+  }
+
+  var origStatus = handleStatus;
+  handleStatus = function(obj){
+    state.lastStatus = Date.now();
+    origStatus(obj);
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

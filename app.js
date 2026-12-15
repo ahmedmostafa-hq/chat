@@ -232,41 +232,81 @@ function isRetryable(e){
 /* ---------------- streaming ----------------
    one reader for every OpenAI-style SSE stream
 ------------------------------------------------ */
-async function readSSE(res, onChunk){
+async function readChunk(reader, ms){
+  var t = null;
+  var timer = new Promise(function(_, rej){
+    t = setTimeout(function(){ rej(apiErr(408, "السيرفر مش بيرسل حاجة")); }, ms);
+  });
+  try{
+    var r = await Promise.race([reader.read(), timer]);
+    clearTimeout(t);
+    return r;
+  }catch(e){ clearTimeout(t); throw e; }
+}
+async function readSSE(res, onChunk, onActivity){
   var reader = res.body.getReader(), dec = new TextDecoder(), buf = "", got = "";
-  while(true){
-    var r = await reader.read();
-    if(r.done) break;
-    buf += dec.decode(r.value, {stream:true});
-    var parts = buf.split("\n");
-    buf = parts.pop();
-    for(var i=0;i<parts.length;i++){
-      var line = parts[i].trim();
-      if(!line || line.charAt(0) === ":") continue;
-      if(line.indexOf("data:") !== 0) continue;
-      var payload = line.slice(5).trim();
-      if(payload === "[DONE]") continue;
-      var ev; try{ ev = JSON.parse(payload); }catch(e2){ continue; }
-      if(ev.error) throw apiErr(400, msgOf(ev.error));
-      var ch = ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content;
-      if(typeof ch === "string" && ch){ got += ch; onChunk(ch); }
+  try{
+    while(true){
+      var r = await readChunk(reader, 20000);   // a silent stream is a stalled stream
+      if(r.done) break;
+      buf += dec.decode(r.value, {stream:true});
+      var parts = buf.split("\n");
+      buf = parts.pop();
+      for(var i=0;i<parts.length;i++){
+        var line = parts[i].trim();
+        if(!line || line.charAt(0) === ":") continue;
+        if(line.indexOf("data:") !== 0) continue;
+        var payload = line.slice(5).trim();
+        if(payload === "[DONE]"){ try{ await reader.cancel(); }catch(e3){} return got; }
+        var ev; try{ ev = JSON.parse(payload); }catch(e2){ continue; }
+        if(ev.error) throw apiErr(400, msgOf(ev.error));
+        var d = ev.choices && ev.choices[0] && ev.choices[0].delta;
+        if(d && (d.content || d.reasoning)){
+          if(onActivity) onActivity();     // real progress, not a keep-alive
+          var ch = d.content;
+          if(typeof ch === "string" && ch){ got += ch; onChunk(ch); }
+        }
+      }
     }
+  }catch(e){
+    if(e.name === "AbortError") throw e;
+    if(got) return got;          // keep what already arrived
+    throw e;
   }
   return got;
 }
 
 /* ---------------- keyless providers ---------------- */
-async function askOpenAI(pid, onChunk, signal){
+async function askOpenAI(pid, onChunk, signal, onActivity){
   var P = PROVIDERS[pid];
   var body = {model: P.model, messages: buildMessages(), stream: true, temperature: 0.7};
   if(P.maxTokens) body.max_tokens = P.maxTokens;
 
-  var res = await fetch(P.url, {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify(body),
-    signal: signal
-  });
+  // a provider that accepts the connection but never answers must not hang the chat
+  var own = new AbortController(), connectTimer = null, onParentAbort = null;
+  if(signal){
+    if(signal.aborted) own.abort();
+    else { onParentAbort = function(){ own.abort(); }; signal.addEventListener("abort", onParentAbort); }
+  }
+  connectTimer = setTimeout(function(){ own.abort(); }, 25000);
+  function clearConnect(){
+    clearTimeout(connectTimer);
+    if(signal && onParentAbort) signal.removeEventListener("abort", onParentAbort);
+  }
+  var res;
+  try{
+    res = await fetch(P.url, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+      signal: own.signal
+    });
+  }catch(e){
+    clearConnect();
+    if(e.name === "AbortError" && !(signal && signal.aborted)) throw apiErr(408, "السيرفر مش بيرد");
+    throw e;
+  }
+  clearConnect();
   var ct = (res.headers.get("content-type") || "");
   if(!res.ok){
     var raw = await res.text();
@@ -282,19 +322,19 @@ async function askOpenAI(pid, onChunk, signal){
     onChunk(c);
     return c;
   }
-  var got = await readSSE(res, onChunk);
+  var got = await readSSE(res, onChunk, onActivity);
   if(!got) throw apiErr(500, "رد فاضي من السيرفر");
   return got;
 }
 
 /* fall back through the other keyless providers when one is busy or down */
-async function askKeyless(onChunk, signal, onUsed){
+async function askKeyless(onChunk, signal, onUsed, onActivity){
   var order = [cfg.provider].concat(KEYLESS.filter(function(x){ return x !== cfg.provider; }));
   var lastErr = null;
   for(var i=0;i<order.length;i++){
     var acc = "";
     try{
-      var out = await askOpenAI(order[i], function(ch){ acc += ch; onChunk(ch); }, signal);
+      var out = await askOpenAI(order[i], function(ch){ acc += ch; onChunk(ch); }, signal, onActivity);
       onUsed(order[i]);
       return out;
     }catch(e){
@@ -407,7 +447,7 @@ async function askOpenRouter(text, onChunk, signal){
 }
 
 /* ---------------- send flow ---------------- */
-var busy = false, ctrl = null, pendingTimer = null, pendingLeft = 0;
+var busy = false, ctrl = null, pendingTimer = null, pendingLeft = 0, pendingCtx = null;
 
 function renderAiNode(node, text, streaming, via){
   node.innerHTML = md(text) + (streaming ? '<span class="cur"></span>' : "");
@@ -424,7 +464,19 @@ function autoGrow(){
   input.style.height = Math.min(input.scrollHeight, 132) + "px";
 }
 function stopAll(){
-  if(pendingTimer){ clearTimeout(pendingTimer); pendingTimer = null; }
+  if(pendingTimer){
+    clearTimeout(pendingTimer); pendingTimer = null;
+    var ctx = pendingCtx; pendingCtx = null;
+    if(ctx){
+      delete ctx.holder.pending;
+      ctx.holder.t = "اتوقف"; ctx.holder.err = false;
+      ctx.node.className = "bub";
+      ctx.node.innerHTML = esc("اتوقف");
+      save(K.hist, hist);
+    }
+    busy = false; setSendState(false);
+    return;
+  }
   if(ctrl) ctrl.abort();
 }
 
@@ -432,12 +484,14 @@ async function runTurn(holder, node, text, opts){
   opts = opts || {};
   busy = true; setSendState(true);
   ctrl = new AbortController();
-  var acc = "", raf = null, used = PROVIDERS[cfg.provider].short, done = false;
+  var acc = "", raf = null, used = PROVIDERS[cfg.provider].short, done = false, finished = false;
+  var lastAct = Date.now(), watch = null;
 
   function stopPaint(){
     done = true;
     if(raf){ cancelAnimationFrame(raf); raf = null; }
   }
+  function clearWatch(){ if(watch){ clearInterval(watch); watch = null; } }
   function paint(){
     raf = null;
     if(done) return;
@@ -445,25 +499,40 @@ async function runTurn(holder, node, text, opts){
     node.innerHTML = md(acc) + '<span class="cur"></span>';
     if(near) scroll.scrollTop = scroll.scrollHeight;
   }
+  function activity(){ lastAct = Date.now(); }
   function onChunk(ch){
-    acc += ch;
+    acc += ch; activity();
     if(!raf) raf = requestAnimationFrame(paint);
+  }
+  // some free providers keep the stream open after the last token:
+  // when nothing arrives for a while and we already have the text, finish with it
+  function finalize(txt){
+    if(finished) return;
+    finished = true;
+    clearWatch(); stopPaint();
+    holder.t = txt; holder.via = used;
+    delete holder.pending;
+    renderAiNode(node, txt, false, used);
+    save(K.hist, hist);
+    busy = false; setSendState(false);
+    if(ctrl){ try{ ctrl.abort(); }catch(e){} ctrl = null; }
+  }
+  if(PROVIDERS[cfg.provider].keyless){
+    watch = setInterval(function(){
+      if(acc && Date.now() - lastAct > 6000) finalize(acc);
+    }, 1000);
   }
 
   try{
     var out;
     if(cfg.provider === "gemini") out = await askGemini(text, onChunk, ctrl.signal);
     else if(cfg.provider === "openrouter") out = await askOpenRouter(text, onChunk, ctrl.signal);
-    else out = await askKeyless(onChunk, ctrl.signal, function(pid){ used = PROVIDERS[pid].short; });
+    else out = await askKeyless(onChunk, ctrl.signal, function(pid){ used = PROVIDERS[pid].short; }, activity);
 
-    stopPaint();
-    holder.t = out || acc || "(رد فاضي)";
-    holder.via = used;
-    delete holder.pending;
-    renderAiNode(node, holder.t, false, holder.via);
-    save(K.hist, hist);
-    busy = false; setSendState(false); ctrl = null;
+    finalize(out || acc || "(رد فاضي)");
   }catch(err){
+    if(finished) return;
+    clearWatch();
     if(err.name === "AbortError"){
       stopPaint();
       holder.t = acc || "اتوقف";
@@ -476,6 +545,7 @@ async function runTurn(holder, node, text, opts){
     // a short rate-limit wait: show a countdown and send again by itself
     var wait = Number(err.retryAfter || 0);
     if(!acc && !opts.rateRetried && (err.status === 429 || err.status === 402) && wait > 0 && wait <= 30){
+      ctrl = null;
       startCountdown(node, holder, text, opts, wait);
       return;
     }
@@ -509,6 +579,8 @@ async function runTurn(holder, node, text, opts){
 function startCountdown(node, holder, text, opts, secs){
   pendingLeft = Math.max(1, Math.round(secs));
   holder.pending = true;
+  pendingCtx = {node:node, holder:holder};
+  busy = true; setSendState(true);
   function tick(){
     node.innerHTML = '<div class="notice">⏳ السيرفر المجاني مشغول — هبعت تاني بعد <b>'+pendingLeft+'</b> ثانية</div>';
     scroll.scrollTop = scroll.scrollHeight;
