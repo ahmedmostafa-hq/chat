@@ -81,7 +81,7 @@ function md(src){
     if(h){ flushP(); flushL(); out.push('<div class="h">'+inlineMd(h[1])+"</div>"); continue; }
     var ul = ln.match(/^\s*[-*•]\s+(.*)$/);
     if(ul){ flushP(); if(mode!=="ul"){ flushL(); mode="ul"; } code.push("<li>"+inlineMd(ul[1])+"</li>"); continue; }
-    var ol = ln.match(/^\s*\d+[.)]\s+(.*)$/);
+    var ol = ln.match(/^\s*[0-9\u0660-\u0669]+[.)]\s+(.*)$/);
     if(ol){ flushP(); if(mode!=="ol"){ flushL(); mode="ol"; } code.push("<li>"+inlineMd(ol[1])+"</li>"); continue; }
     flushL();
     buf.push(ln);
